@@ -1,10 +1,9 @@
 const express = require('express');
+const axios = require('axios');
 const path = require('path');
 
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
-
-const TOKENS = ['WIF', 'BONK', 'POPCAT', 'MEW'];
 
 let state = {
   equity: 2.0,
@@ -26,16 +25,23 @@ function log(agent, message) {
   if (state.agentLogs.length > 50) state.agentLogs.pop();
 }
 
-async function botLoop() {
-  log('SCOUT', 'Scanning DexScreener...');
+async function getTrendingTokens() {
+  try {
+    const res = await axios.get('https://api.dexscreener.com/latest/dex/search?q=SOL', { timeout: 7000 });
+    const pools = (res.data.pairs || []).filter(p => p.chainId === 'solana');
+    const symbols = [...new Set(pools.map(p => p.baseToken.symbol))];
+    return symbols.slice(0, 10);
+  } catch (error) {
+    console.error('DexScreener API Error:', error.message);
+    return ['WIF', 'BONK', 'POPCAT', 'MEW'];
+  }
+}
 
+async function botLoop() {
   if (state.openTrade) {
     const trade = state.openTrade;
-
-    // FAIR SIMULATION: 50% chance up, 50% down
     let change = (Math.random() * 20) - 10;
     trade.currentPnl = trade.currentPnl + (change / 3);
-
     if (trade.currentPnl > trade.peakPnl) trade.peakPnl = trade.currentPnl;
 
     state.tradePriceHistory.push(trade.currentPnl);
@@ -68,8 +74,10 @@ async function botLoop() {
       log('RISK', `Monitoring ${trade.token} @ ${trade.currentPnl.toFixed(1)}% (Peak: ${trade.peakPnl.toFixed(1)}%)`);
     }
   } else {
+    log('SCOUT', 'Scanning DexScreener for Solana pools...');
     if (Math.random() > 0.4) {
-      const randomToken = TOKENS[Math.floor(Math.random() * TOKENS.length)];
+      const trendingTokens = await getTrendingTokens();
+      const randomToken = trendingTokens[Math.floor(Math.random() * trendingTokens.length)];
       log('STRATEGIST', `Setup found for ${randomToken}.`);
       log('RISK', 'Risk checks passed. 0.02 SOL approved.');
       state.openTrade = {
