@@ -66,15 +66,14 @@ async function scan() {
     const res = await axios.get('https://api.dexscreener.com/latest/dex/search?q=SOL', { timeout: 7000 });
     const pairs = (res.data.pairs || []).filter(p => {
       if (p.chainId !== 'solana') return false;
-      if ((p.liquidity?.usd || 0) < 5000) return false;
-      if ((p.volume?.m5 || 0) < 1000) return false;
+      if ((p.liquidity?.usd || 0) < 3000) return false;
       return true;
     });
     if (!pairs.length) { log('SCOUT', 'No setups'); return; }
     pairs.sort((a, b) => (b.volume?.m5 || 0) - (a.volume?.m5 || 0));
     const pick = pairs[0];
     log('GUARD', `${pick.baseToken.symbol} liq $${Math.round(pick.liquidity.usd)}`);
-    log('STRATEGIST', `Setup found`);
+    log('STRATEGIST', 'Setup found');
     log('RISK', '0.02 SOL approved');
     await openTrade(pick);
   } catch (e) { log('SCOUT', 'Scan error'); }
@@ -155,7 +154,7 @@ setInterval(() => {
 }, 10000);
 
 if (!state.agentLogs.length) {
-  log('SYSTEM', 'Live Jupiter desk ready. 2.0 SOL. Filters loosened.');
+  log('SYSTEM', 'Live Jupiter desk ready. 2.0 SOL. Filters loose.');
   log('CHIEF', 'Standing by.');
 }
 

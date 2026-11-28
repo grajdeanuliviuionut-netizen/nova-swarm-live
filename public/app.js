@@ -35,16 +35,28 @@ function initCharts() {
 }
 
 function animateCharts(d) {
-  if (volChart) { volChart.data.datasets[0].data = Array.from({length: 20}, () => rand(0.8, 1.2)); volChart.update('none'); }
-  if (candleChart && d.chartData?.candles?.length) {
-    const c = d.chartData.candles;
-    candleChart.data.labels = c.map((_, i) => i);
-    candleChart.data.datasets[0].data = c.map(x => [x.l, x.h]);
-    candleChart.data.datasets[0].backgroundColor = c.map(x => x.c >= x.o ? 'rgba(0,255,0,0.5)' : 'rgba(255,0,0,0.5)');
-    candleChart.data.datasets[0].borderColor = c.map(x => x.c >= x.o ? '#00FF00' : '#FF0000');
+  if (volChart) {
+    volChart.data.datasets[0].data = Array.from({length: 20}, () => rand(0.8, 1.2));
+    volChart.update('none');
+  }
+  if (candleChart) {
+    if (d.chartData?.candles?.length) {
+      const c = d.chartData.candles;
+      candleChart.data.labels = c.map((_, i) => i);
+      candleChart.data.datasets[0].data = c.map(x => [x.l, x.h]);
+      candleChart.data.datasets[0].backgroundColor = c.map(x => x.c >= x.o ? 'rgba(0,255,0,0.5)' : 'rgba(255,0,0,0.5)');
+      candleChart.data.datasets[0].borderColor = c.map(x => x.c >= x.o ? '#00FF00' : '#FF0000');
+    } else {
+      candleChart.data.datasets[0].data = Array.from({length: 24}, () => [rand(70, 74), rand(76, 82)]);
+      candleChart.data.datasets[0].backgroundColor = Array(24).fill(0).map(() => Math.random() > 0.4 ? 'rgba(0,255,0,0.5)' : 'rgba(255,0,0,0.5)');
+      candleChart.data.datasets[0].borderColor = Array(24).fill(0).map(() => Math.random() > 0.4 ? '#00FF00' : '#FF0000');
+    }
     candleChart.update('none');
   }
-  if (flowChart) { flowChart.data.datasets[0].data = Array.from({length: 30}, () => rand(-1, 1)); flowChart.update('none'); }
+  if (flowChart) {
+    flowChart.data.datasets[0].data = Array.from({length: 30}, () => rand(-1, 1));
+    flowChart.update('none');
+  }
 }
 
 function renderRanker() {
@@ -67,10 +79,10 @@ function renderTrace(logs) {
 function renderPosition(t) {
   const el = document.getElementById('positions');
   if (!t) { el.innerHTML = 'NO ACTIVE TRADES'; return; }
-  const cur = ((t.simPrice || t.entryPrice) - t.entryPrice) / t.entryPrice * 100;
+  const cur = ((t.peakPrice || t.entryPrice) - t.entryPrice) / t.entryPrice * 100;
   const peak = (t.peakPrice - t.entryPrice) / t.entryPrice * 100;
   el.innerHTML = `
-    <div class="token">${t.token}${t.moonshot ? ' 🚀' : ''}</div>
+    <div class="token">${t.token}</div>
     <div class="row"><span>ENTRY</span><span>$${t.entryPrice.toFixed(4)}</span></div>
     <div class="row"><span>SIZE</span><span>${t.sizeSol} SOL</span></div>
     <div class="row"><span>CURRENT</span><span class="${cur>=0?'buy':'sell'}">${cur.toFixed(1)}%</span></div>
