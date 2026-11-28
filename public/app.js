@@ -51,6 +51,19 @@ function setHud(trade) {
   document.getElementById('ring-text').textContent = trade.token;
 }
 
+function setRanker(ranker) {
+  if (!ranker || !ranker.length) return;
+  const rows = ranker.map(r => `<tr><td>${r.token}</td><td class="${r.dir==='LONG'?'green':'red'}">${r.dir}</td><td>${r.edge}</td></tr>`).join('');
+  const table = document.querySelector('table');
+  table.innerHTML = '<tr><th>TOKEN</th><th>DIR</th><th>EDGE</th></tr>' + rows;
+}
+
+function setAgents(current) {
+  document.querySelectorAll('.agent').forEach(el => {
+    el.classList.toggle('active', el.textContent === current);
+  });
+}
+
 function setPortfolio(data) {
   const eq = data.equity || 2;
   const pnl = data.dailyPnl || 0;
@@ -96,6 +109,8 @@ async function fetchData() {
 
     setHud(data.openTrade);
     setPortfolio(data);
+    setRanker(data.edgeRanker);
+    setAgents(data.currentAgent);
 
     if (data.openTrade) {
       document.getElementById('positions').innerHTML = `

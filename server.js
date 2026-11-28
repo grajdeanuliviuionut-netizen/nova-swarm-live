@@ -16,29 +16,39 @@ let state = {
   chiefBriefing: 'Systems online.',
   chiefMood: 'calm',
   tradePriceHistory: [0],
-  stateEstimatorHistory: [100, 102, 101, 105, 104, 108]
+  edgeRanker: [],
+  currentAgent: 'SCOUT'
 };
 
 function log(agent, message) {
   const time = new Date().toTimeString().split(' ')[0];
   state.agentLogs.unshift({ time, agent, message });
   if (state.agentLogs.length > 50) state.agentLogs.pop();
+  state.currentAgent = agent;
 }
 
 async function getTrendingTokens() {
   try {
     const res = await axios.get('https://api.dexscreener.com/latest/dex/search?q=SOL', { timeout: 7000 });
     const pools = (res.data.pairs || []).filter(p => p.chainId === 'solana');
+    state.edgeRanker = pools.slice(0, 3).map(p => {
+      const change = parseFloat(p.priceChange?.h1 || 0);
+      return {
+        token: p.baseToken.symbol,
+        dir: change >= 0 ? 'LONG' : 'SHORT',
+        edge: (Math.abs(change) + (parseFloat(p.volume?.h24 || 0) / 100000)).toFixed(1) + '%'
+      };
+    });
     const symbols = [...new Set(pools.map(p => p.baseToken.symbol))];
     return symbols.slice(0, 10);
   } catch (error) {
-    console.error('DexScreener API Error:', error.message);
     return ['WIF', 'BONK', 'POPCAT', 'MEW'];
   }
 }
 
 async function botLoop() {
   if (state.openTrade) {
+    log('RISK', `Monitoring ${state.openTrade.token} @ ${state.openTrade.currentPnl.toFixed(1)}%`);
     const trade = state.openTrade;
     let change = (Math.random() * 20) - 10;
     trade.currentPnl = trade.currentPnl + (change / 3);
@@ -55,38 +65,25 @@ async function botLoop() {
     trade.ticksOpen++;
 
     if (closeReason) {
+      log('TRADER', `CLOSED ${trade.token} @ ${trade.currentPnl.toFixed(1)}% [${closeReason}]`);
       const solChange = (trade.currentPnl / 100) * trade.size;
       state.dailyPnl += solChange;
       if (solChange > 0) state.wins++; else state.losses++;
-
-      state.recentTrades.unshift({
-        token: trade.token,
-        pnlPct: trade.currentPnl,
-        sol: solChange,
-        reason: closeReason
-      });
+      state.recentTrades.unshift({ token: trade.token, pnlPct: trade.currentPnl, sol: solChange, reason: closeReason });
       if (state.recentTrades.length > 10) state.recentTrades.pop();
-
-      log('TRADER', `CLOSED ${trade.token} @ ${trade.currentPnl.toFixed(1)}% [${closeReason}]`);
       state.openTrade = null;
       state.equity = 2.0 + state.dailyPnl;
-    } else {
-      log('RISK', `Monitoring ${trade.token} @ ${trade.currentPnl.toFixed(1)}% (Peak: ${trade.peakPnl.toFixed(1)}%)`);
+      state.currentAgent = 'SCOUT';
     }
   } else {
-    log('SCOUT', 'Scanning DexScreener for Solana pools...');
-    if (Math.random() > 0.4) {
+    log('SCOUT', 'Scanning DexScreener for setups...');
+    if (Math.random() > 0.3) {
       const trendingTokens = await getTrendingTokens();
       const randomToken = trendingTokens[Math.floor(Math.random() * trendingTokens.length)];
       log('STRATEGIST', `Setup found for ${randomToken}.`);
       log('RISK', 'Risk checks passed. 0.02 SOL approved.');
       state.openTrade = {
-        token: randomToken,
-        entry: 1.00,
-        size: 0.02,
-        currentPnl: 0,
-        peakPnl: 0,
-        ticksOpen: 0
+        token: randomToken, entry: 1.00, size: 0.02, currentPnl: 0, peakPnl: 0, ticksOpen: 0
       };
       state.tradePriceHistory = [0];
       log('TRADER', `PAPER BUY ${randomToken}`);
@@ -94,10 +91,6 @@ async function botLoop() {
       log('SCOUT', 'No setups found. Waiting...');
     }
   }
-
-  const lastState = state.stateEstimatorHistory[state.stateEstimatorHistory.length - 1];
-  state.stateEstimatorHistory.push(lastState + (Math.random() * 10 - 4));
-  if (state.stateEstimatorHistory.length > 30) state.stateEstimatorHistory.shift();
 }
 
 setInterval(botLoop, 4000);
