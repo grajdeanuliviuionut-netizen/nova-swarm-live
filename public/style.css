@@ -103,7 +103,7 @@ td { padding: 2px 0; }
 
 .agents-row { display: flex; gap: 6px; margin: 4px 0 8px; }
 .agent { font-size: 9px; padding: 2px 6px; border: 1px solid #333; border-radius: 3px; color: #555; }
-.agent.active { border-color: var(--gold); color: var(--gold); }
+.agent.active { background-color: var(--gold) !important; color: #000 !important; box-shadow: 0 0 10px var(--gold); font-weight: bold; }
 
 .active-trade-hud {
   width: 100%;
