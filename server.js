@@ -8,6 +8,13 @@ app.use(express.static(path.join(__dirname, 'public')));
 const SOL_MINT = 'So11111111111111111111111111111111111111112';
 const BASE = new Set(['SOL', 'WSOL', 'USDC', 'USDT', 'SOLANA']);
 
+const FALLBACK = [
+  { symbol: 'WIF', address: 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm', edge: '4.2%' },
+  { symbol: 'BONK', address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', edge: '3.8%' },
+  { symbol: 'POPCAT', address: '7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr', edge: '2.1%' },
+  { symbol: 'MEW', address: 'MEW1gQWJ3nEXg2qgERiKu7FAFj79PHvQVREQUzScPP5', edge: '1.9%' }
+];
+
 let state = {
   equity: 2.0,
   dailyPnl: 0,
@@ -19,7 +26,7 @@ let state = {
   chiefBriefing: 'Systems online.',
   chiefMood: 'calm',
   tradePriceHistory: [0],
-  edgeRanker: [],
+  edgeRanker: FALLBACK.slice(0, 3).map(t => ({ token: t.symbol, dir: 'LONG', edge: t.edge })),
   currentAgent: 'SCOUT'
 };
 
@@ -36,10 +43,15 @@ async function fetchTopTokens() {
     const pools = (res.data.pairs || []).filter(p => {
       if (p.chainId !== 'solana') return false;
       const sym = (p.baseToken?.symbol || '').toUpperCase();
-      return !BASE.has(sym) && p.baseToken?.address;
+      return !BASE.has(sym) && p.baseToken?.address && p.baseToken.address.length > 30;
     });
 
-    const tokens = pools.slice(0, 15).map(p => {
+    if (pools.length === 0) {
+      log('SCOUT', 'API returned 0 valid tokens. Using fallback.');
+      return FALLBACK;
+    }
+
+    const tokens = pools.slice(0, 12).map(p => {
       const change = parseFloat(p.priceChange?.h1 || 0);
       return {
         symbol: p.baseToken.symbol,
@@ -48,18 +60,17 @@ async function fetchTopTokens() {
       };
     });
 
-    if (tokens.length > 0) {
-      state.edgeRanker = tokens.slice(0, 3).map(t => ({
-        token: t.symbol,
-        dir: 'LONG',
-        edge: t.edge
-      }));
-    }
+    state.edgeRanker = tokens.slice(0, 3).map(t => ({
+      token: t.symbol,
+      dir: 'LONG',
+      edge: t.edge
+    }));
 
+    log('SCOUT', `Found ${tokens.length} trending tokens.`);
     return tokens;
   } catch (e) {
-    console.error('DexScreener error:', e.message);
-    return [];
+    log('SCOUT', `API failed: ${e.message}. Using fallback tokens.`);
+    return FALLBACK;
   }
 }
 
@@ -123,23 +134,18 @@ async function botLoop() {
       state.currentAgent = 'SCOUT';
     }
   } else {
-    log('SCOUT', 'Scanning DexScreener for trending memecoins...');
     const tokens = await fetchTopTokens();
 
-    if (tokens.length === 0) {
-      log('SCOUT', 'No valid memecoins found. Retrying...');
-      return;
-    }
-
-    if (Math.random() > 0.35) {
+    if (Math.random() > 0.3) {
       const pick = tokens[Math.floor(Math.random() * tokens.length)];
+      log('SCOUT', `Selecting ${pick.symbol}...`);
       log('STRATEGIST', `Setup found for ${pick.symbol}. Fetching Jupiter quote...`);
 
       const quote = await getQuote(pick.address);
       const entryPrice = await getLivePrice(pick.address);
 
       if (!quote || !entryPrice) {
-        log('RISK', `Quote/price failed for ${pick.symbol}. Skipping.`);
+        log('RISK', `Quote/price failed for ${pick.symbol} (${pick.address.slice(0, 8)}...). Skipping.`);
         return;
       }
 
