@@ -31,8 +31,11 @@ async function botLoop() {
 
   if (state.openTrade) {
     const trade = state.openTrade;
-    let change = (Math.random() * 45) - 15;
-    trade.currentPnl = trade.currentPnl + (change / 5);
+
+    // FAIR SIMULATION: 50% chance up, 50% down
+    let change = (Math.random() * 20) - 10;
+    trade.currentPnl = trade.currentPnl + (change / 3);
+
     if (trade.currentPnl > trade.peakPnl) trade.peakPnl = trade.currentPnl;
 
     state.tradePriceHistory.push(trade.currentPnl);
