@@ -56,15 +56,14 @@ async function fetchData() {
       document.getElementById('ring-text').style.color = 'var(--gold)';
     }
 
-    if (data.equityHistory && data.equityHistory.length > 0) {
-      stateChart.data.labels = data.equityHistory.map((_, i) => i);
-      stateChart.data.datasets[0].data = data.equityHistory;
+    if (data.stateEstimatorHistory && data.stateEstimatorHistory.length > 0) {
+      stateChart.data.labels = data.stateEstimatorHistory.map((_, i) => i);
+      stateChart.data.datasets[0].data = data.stateEstimatorHistory;
       stateChart.update('none');
     }
-    if (data.openTrade) {
-      const pts = Array.from({length: 20}, () => data.openTrade.currentPnl + (Math.random() * 4 - 2));
-      tradeChart.data.labels = pts.map((_, i) => i);
-      tradeChart.data.datasets[0].data = pts;
+    if (data.tradePriceHistory && data.tradePriceHistory.length > 0) {
+      tradeChart.data.labels = data.tradePriceHistory.map((_, i) => i);
+      tradeChart.data.datasets[0].data = data.tradePriceHistory;
       tradeChart.update('none');
     }
   } catch (e) {

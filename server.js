@@ -16,7 +16,8 @@ let state = {
   agentLogs: [],
   chiefBriefing: 'Systems online.',
   chiefMood: 'calm',
-  equityHistory: [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0]
+  tradePriceHistory: [0],
+  stateEstimatorHistory: [100, 102, 101, 105, 104, 108]
 };
 
 function log(agent, message) {
@@ -31,17 +32,16 @@ async function botLoop() {
   if (state.openTrade) {
     const trade = state.openTrade;
     let change = (Math.random() * 45) - 15;
-    trade.currentPnl = trade.currentPnl + (change / 10);
+    trade.currentPnl = trade.currentPnl + (change / 5);
     if (trade.currentPnl > trade.peakPnl) trade.peakPnl = trade.currentPnl;
 
+    state.tradePriceHistory.push(trade.currentPnl);
+    if (state.tradePriceHistory.length > 40) state.tradePriceHistory.shift();
+
     let closeReason = null;
-    if (trade.peakPnl > 15 && trade.currentPnl <= (trade.peakPnl - 10)) {
-      closeReason = 'TRAILING STOP';
-    } else if (trade.currentPnl <= -10) {
-      closeReason = 'STOP LOSS';
-    } else if (trade.ticksOpen > 15) {
-      closeReason = 'TIME STOP';
-    }
+    if (trade.peakPnl > 15 && trade.currentPnl <= (trade.peakPnl - 10)) closeReason = 'TRAILING STOP';
+    else if (trade.currentPnl <= -10) closeReason = 'STOP LOSS';
+    else if (trade.ticksOpen > 20) closeReason = 'TIME STOP';
 
     trade.ticksOpen++;
 
@@ -60,17 +60,14 @@ async function botLoop() {
 
       log('TRADER', `CLOSED ${trade.token} @ ${trade.currentPnl.toFixed(1)}% [${closeReason}]`);
       state.openTrade = null;
-
       state.equity = 2.0 + state.dailyPnl;
-      state.equityHistory.push(state.equity);
-      if (state.equityHistory.length > 20) state.equityHistory.shift();
     } else {
       log('RISK', `Monitoring ${trade.token} @ ${trade.currentPnl.toFixed(1)}% (Peak: ${trade.peakPnl.toFixed(1)}%)`);
     }
   } else {
-    if (Math.random() > 0.3) {
+    if (Math.random() > 0.4) {
       const randomToken = TOKENS[Math.floor(Math.random() * TOKENS.length)];
-      log('STRATEGIST', `Setup found for ${randomToken}. Passing to Risk.`);
+      log('STRATEGIST', `Setup found for ${randomToken}.`);
       log('RISK', 'Risk checks passed. 0.02 SOL approved.');
       state.openTrade = {
         token: randomToken,
@@ -80,14 +77,19 @@ async function botLoop() {
         peakPnl: 0,
         ticksOpen: 0
       };
+      state.tradePriceHistory = [0];
       log('TRADER', `PAPER BUY ${randomToken}`);
     } else {
       log('SCOUT', 'No setups found. Waiting...');
     }
   }
+
+  const lastState = state.stateEstimatorHistory[state.stateEstimatorHistory.length - 1];
+  state.stateEstimatorHistory.push(lastState + (Math.random() * 10 - 4));
+  if (state.stateEstimatorHistory.length > 30) state.stateEstimatorHistory.shift();
 }
 
-setInterval(botLoop, 5000);
+setInterval(botLoop, 4000);
 botLoop();
 
 app.get('/api/status', (req, res) => {
