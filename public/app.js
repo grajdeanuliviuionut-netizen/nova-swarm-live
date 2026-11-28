@@ -33,7 +33,7 @@ async function fetchData() {
       document.getElementById('recent-trades').innerHTML = data.recentTrades.map(t => `
         <div style="display:flex;justify-content:space-between;border-bottom:1px solid #222;padding:3px 0;">
           <span>${t.token}</span>
-          <span style="color:${t.pnl >= 0 ? 'var(--green)' : 'var(--red)'}">${t.pnl > 0 ? '+' : ''}${t.pnl.toFixed(2)}%</span>
+          <span style="color:${t.pnlPct >= 0 ? 'var(--green)' : 'var(--red)'}">${t.pnlPct > 0 ? '+' : ''}${t.pnlPct.toFixed(1)}%</span>
           <span style="color:#555;">${t.reason}</span>
         </div>
       `).join('');
@@ -51,18 +51,20 @@ async function fetchData() {
       document.getElementById('ring-text').innerText = data.openTrade.token + '\n' + data.openTrade.currentPnl.toFixed(1) + '%';
       document.getElementById('ring-text').style.color = data.openTrade.currentPnl >= 0 ? 'var(--green)' : 'var(--red)';
     } else {
-      document.getElementById('positions').innerText = 'NO ACTIVE TRADES (Waiting for setup)';
+      document.getElementById('positions').innerText = 'NO ACTIVE TRADES';
       document.getElementById('ring-text').innerText = 'SCANNING...';
       document.getElementById('ring-text').style.color = 'var(--gold)';
     }
 
-    if (data.chartData && data.chartData.length > 0) {
-      stateChart.data.labels = data.chartData.map((_, i) => i);
-      stateChart.data.datasets[0].data = data.chartData;
+    if (data.equityHistory && data.equityHistory.length > 0) {
+      stateChart.data.labels = data.equityHistory.map((_, i) => i);
+      stateChart.data.datasets[0].data = data.equityHistory;
       stateChart.update('none');
-
-      tradeChart.data.labels = data.chartData.slice(-20).map((_, i) => i);
-      tradeChart.data.datasets[0].data = data.chartData.slice(-20);
+    }
+    if (data.openTrade) {
+      const pts = Array.from({length: 20}, () => data.openTrade.currentPnl + (Math.random() * 4 - 2));
+      tradeChart.data.labels = pts.map((_, i) => i);
+      tradeChart.data.datasets[0].data = pts;
       tradeChart.update('none');
     }
   } catch (e) {

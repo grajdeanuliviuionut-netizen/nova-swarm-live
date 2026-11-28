@@ -4,6 +4,8 @@ const path = require('path');
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 
+const TOKENS = ['WIF', 'BONK', 'POPCAT', 'MEW'];
+
 let state = {
   equity: 2.0,
   dailyPnl: 0,
@@ -14,7 +16,7 @@ let state = {
   agentLogs: [],
   chiefBriefing: 'Systems online.',
   chiefMood: 'calm',
-  chartData: [100, 102, 101, 105, 104, 108]
+  equityHistory: [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0]
 };
 
 function log(agent, message) {
@@ -28,46 +30,64 @@ async function botLoop() {
 
   if (state.openTrade) {
     const trade = state.openTrade;
-    const change = (Math.random() * 40) - 15;
-    trade.currentPnl = change;
-    if (change > trade.peakPnl) trade.peakPnl = change;
+    let change = (Math.random() * 45) - 15;
+    trade.currentPnl = trade.currentPnl + (change / 10);
+    if (trade.currentPnl > trade.peakPnl) trade.peakPnl = trade.currentPnl;
 
     let closeReason = null;
-    if (change > 15 && change <= trade.peakPnl - 10) closeReason = 'TRAILING';
-    else if (change <= -10) closeReason = 'STOP LOSS';
-    else if (trade.ticksOpen > 10) closeReason = 'TIME STOP';
+    if (trade.peakPnl > 15 && trade.currentPnl <= (trade.peakPnl - 10)) {
+      closeReason = 'TRAILING STOP';
+    } else if (trade.currentPnl <= -10) {
+      closeReason = 'STOP LOSS';
+    } else if (trade.ticksOpen > 15) {
+      closeReason = 'TIME STOP';
+    }
 
     trade.ticksOpen++;
 
     if (closeReason) {
-      log('TRADER', `CLOSED ${trade.token} at ${change.toFixed(1)}% [${closeReason}]`);
-      state.dailyPnl += change * 0.0002;
-      if (change > 0) state.wins++; else state.losses++;
-      state.recentTrades.unshift({ token: trade.token, pnl: change, reason: closeReason });
+      const solChange = (trade.currentPnl / 100) * trade.size;
+      state.dailyPnl += solChange;
+      if (solChange > 0) state.wins++; else state.losses++;
+
+      state.recentTrades.unshift({
+        token: trade.token,
+        pnlPct: trade.currentPnl,
+        sol: solChange,
+        reason: closeReason
+      });
       if (state.recentTrades.length > 10) state.recentTrades.pop();
+
+      log('TRADER', `CLOSED ${trade.token} @ ${trade.currentPnl.toFixed(1)}% [${closeReason}]`);
       state.openTrade = null;
+
+      state.equity = 2.0 + state.dailyPnl;
+      state.equityHistory.push(state.equity);
+      if (state.equityHistory.length > 20) state.equityHistory.shift();
     } else {
-      log('RISK', `Monitoring ${trade.token} @ ${change.toFixed(1)}%`);
+      log('RISK', `Monitoring ${trade.token} @ ${trade.currentPnl.toFixed(1)}% (Peak: ${trade.peakPnl.toFixed(1)}%)`);
     }
   } else {
-    log('STRATEGIST', 'Setup found. Passing to Risk.');
-    log('RISK', 'Risk checks passed. 0.02 SOL approved.');
-    state.openTrade = {
-      token: 'WIF',
-      entry: 2.45,
-      size: 0.02,
-      currentPnl: 0,
-      peakPnl: 0,
-      ticksOpen: 0
-    };
-    log('TRADER', 'PAPER BUY WIF @ 2.45');
+    if (Math.random() > 0.3) {
+      const randomToken = TOKENS[Math.floor(Math.random() * TOKENS.length)];
+      log('STRATEGIST', `Setup found for ${randomToken}. Passing to Risk.`);
+      log('RISK', 'Risk checks passed. 0.02 SOL approved.');
+      state.openTrade = {
+        token: randomToken,
+        entry: 1.00,
+        size: 0.02,
+        currentPnl: 0,
+        peakPnl: 0,
+        ticksOpen: 0
+      };
+      log('TRADER', `PAPER BUY ${randomToken}`);
+    } else {
+      log('SCOUT', 'No setups found. Waiting...');
+    }
   }
-
-  state.chartData.push(state.chartData[state.chartData.length - 1] + (Math.random() * 10) - 5);
-  if (state.chartData.length > 30) state.chartData.shift();
 }
 
-setInterval(botLoop, 8000);
+setInterval(botLoop, 5000);
 botLoop();
 
 app.get('/api/status', (req, res) => {
