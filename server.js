@@ -9,6 +9,10 @@ const STATE_PATH = path.join(__dirname, 'data', 'state.json');
 
 if (!fs.existsSync(path.join(__dirname, 'data'))) fs.mkdirSync(path.join(__dirname, 'data'), { recursive: true });
 
+const SOL_MINT = 'So11111111111111111111111111111111111111112';
+const SIZE_SOL = 0.02;
+const SIZE_LAMPORTS = Math.floor(SIZE_SOL * 1e9);
+
 const DEFAULT = {
   openTrade: null,
   dailyPnl: 0,
@@ -17,7 +21,7 @@ const DEFAULT = {
   losses: 0,
   equity: 2.0,
   agentLogs: [],
-  chiefBriefing: 'Desk online.',
+  chiefBriefing: 'Live Jupiter desk online.',
   chiefMood: 'calm',
   chartData: { pnl: [0], candles: [] },
   lastReset: new Date().toISOString().slice(0, 10)
@@ -38,92 +42,77 @@ function log(agent, message) {
   save(state);
 }
 
+async function getJupiterPrice(mint) {
+  try {
+    const r = await axios.get(`https://price.jup.ag/v6/price?ids=${mint}`, { timeout: 5000 });
+    return r.data.data?.[mint]?.price || null;
+  } catch (e) { return null; }
+}
+
+async function getQuote(inputMint, outputMint, amount) {
+  try {
+    const r = await axios.get('https://quote-api.jup.ag/v6/quote', {
+      params: { inputMint, outputMint, amount, slippageBps: 50 },
+      timeout: 5000
+    });
+    return r.data;
+  } catch (e) { return null; }
+}
+
 async function scan() {
-  if (state.openTrade) return;
+  if (state.openTrade || state.dailyPnl <= -0.2) return;
   try {
     log('SCOUT', 'Scanning DexScreener...');
     const res = await axios.get('https://api.dexscreener.com/latest/dex/search?q=SOL', { timeout: 7000 });
-    const pairs = (res.data.pairs || []).filter(p => p.chainId === 'solana' && (p.liquidity?.usd || 0) > 10000);
-    if (!pairs.length) {
-      log('SCOUT', 'No pairs, forcing paper trade');
-      forceTrade();
-      return;
-    }
+    const pairs = (res.data.pairs || []).filter(p => {
+      if (p.chainId !== 'solana') return false;
+      if ((p.liquidity?.usd || 0) < 30000) return false;
+      if ((p.volume?.m5 || 0) < 20000) return false;
+      const ch5 = p.priceChange?.m5 || 0;
+      return ch5 >= 5 && ch5 <= 25;
+    });
+    if (!pairs.length) { log('SCOUT', 'No setups'); return; }
     pairs.sort((a, b) => (b.volume?.m5 || 0) - (a.volume?.m5 || 0));
     const pick = pairs[0];
     log('GUARD', `${pick.baseToken.symbol} liq $${Math.round(pick.liquidity.usd)}`);
-    log('STRATEGIST', 'Setup accepted');
+    log('STRATEGIST', `5m +${pick.priceChange.m5.toFixed(1)}%`);
     log('RISK', '0.02 SOL approved');
-    openTrade(pick);
-  } catch (e) {
-    log('SCOUT', 'Scan error, forcing trade');
-    forceTrade();
-  }
+    await openTrade(pick);
+  } catch (e) { log('SCOUT', 'Scan error'); }
 }
 
-function forceTrade() {
-  const tokens = ['WIF', 'BONK', 'PEPE', 'POPCAT', 'MEW'];
-  const token = tokens[Math.floor(Math.random() * tokens.length)];
-  const price = +(0.0001 + Math.random() * 0.01).toFixed(6);
-  const moonshot = Math.random() < 0.25;
-  state.openTrade = {
-    token,
-    pairAddress: 'simulated',
-    entryPrice: price,
-    sizeSol: 0.02,
-    entryTime: Date.now(),
-    sl: price * 0.90,
-    peakPrice: price,
-    trailingActive: false,
-    timeStop: Date.now() + 10 * 60 * 1000,
-    moonshot,
-    simPrice: price
-  };
-  log('TRADER', `PAPER BUY ${token} @ $${price.toFixed(6)}${moonshot ? ' [MOONSHOT]' : ''}`);
-  state.chiefBriefing = `Opened ${token}`;
-  state.chiefMood = 'alert';
-  save(state);
-}
-
-function openTrade(pair) {
+async function openTrade(pair) {
+  const mint = pair.baseToken.address;
+  const quote = await getQuote(SOL_MINT, mint, SIZE_LAMPORTS);
+  if (!quote || !quote.outAmount) { log('TRADER', 'Quote failed'); return; }
   const price = parseFloat(pair.priceUsd || 0);
-  if (!price) { forceTrade(); return; }
-  const moonshot = Math.random() < 0.20;
+  if (!price) return;
+  const impact = parseFloat(quote.priceImpactPct || 0);
   state.openTrade = {
     token: pair.baseToken.symbol,
+    mint,
     pairAddress: pair.pairAddress,
     entryPrice: price,
-    sizeSol: 0.02,
+    sizeSol: SIZE_SOL,
     entryTime: Date.now(),
     sl: price * 0.90,
     peakPrice: price,
     trailingActive: false,
     timeStop: Date.now() + 10 * 60 * 1000,
-    moonshot,
-    simPrice: price
+    outAmount: quote.outAmount,
+    priceImpact: impact
   };
-  log('TRADER', `BUY ${state.openTrade.token} @ $${price.toFixed(6)}${moonshot ? ' [MOONSHOT]' : ''}`);
+  log('TRADER', `BUY ${state.openTrade.token} @ $${price.toFixed(6)} impact ${impact.toFixed(2)}%`);
   state.chiefBriefing = `Opened ${state.openTrade.token}`;
   state.chiefMood = 'alert';
   save(state);
 }
 
-function simulatePrice(t) {
-  const elapsed = (Date.now() - t.entryTime) / 1000;
-  if (t.moonshot) {
-    const progress = Math.min(elapsed / 240, 1);
-    const mult = 1 + progress * (1 + Math.random() * 4);
-    return t.entryPrice * mult * (0.95 + Math.random() * 0.1);
-  }
-  const drift = 1 + (Math.random() - 0.4) * 0.1;
-  return Math.max(t.entryPrice * 0.75, t.simPrice * drift);
-}
-
 async function checkTrade() {
   if (!state.openTrade) return;
   const t = state.openTrade;
-  const price = simulatePrice(t);
-  t.simPrice = price;
+  const price = await getJupiterPrice(t.mint);
+  if (!price) return;
 
   if (price > t.peakPrice) t.peakPrice = price;
   const gain = (price - t.entryPrice) / t.entryPrice;
@@ -140,8 +129,10 @@ async function checkTrade() {
   else if (Date.now() >= t.timeStop) reason = 'TIME STOP';
 
   if (reason) {
-    const raw = (price - t.entryPrice) / t.entryPrice;
-    const pnl = +(t.sizeSol * (raw - 0.01)).toFixed(6);
+    const quote = await getQuote(t.mint, SOL_MINT, t.outAmount);
+    const outSol = quote ? parseFloat(quote.outAmount) / 1e9 : SIZE_SOL * (price / t.entryPrice);
+    const raw = (outSol - SIZE_SOL) / SIZE_SOL;
+    const pnl = +(SIZE_SOL * (raw - 0.01)).toFixed(6);
     state.dailyPnl = +(state.dailyPnl + pnl).toFixed(6);
     state.totalPnl = +(state.totalPnl + pnl).toFixed(6);
     state.equity = +(2.0 + state.totalPnl).toFixed(6);
@@ -160,16 +151,12 @@ async function checkTrade() {
 }
 
 setInterval(() => {
-  if (!state.openTrade) scan();
-  else checkTrade();
-}, 8000);
-
-setTimeout(() => {
-  if (!state.openTrade) forceTrade();
-}, 2000);
+  if (!state.openTrade && state.dailyPnl > -0.2) scan();
+  else if (state.openTrade) checkTrade();
+}, 10000);
 
 if (!state.agentLogs.length) {
-  log('SYSTEM', 'Desk ready. 2.0 SOL. Will trade immediately.');
+  log('SYSTEM', 'Live Jupiter desk ready. 2.0 SOL.');
   log('CHIEF', 'Standing by.');
 }
 
@@ -190,4 +177,4 @@ app.get('/api/status', (req, res) => {
   });
 });
 
-app.listen(PORT, () => console.log('Desk on :' + PORT));
+app.listen(PORT, () => console.log('Live desk on :' + PORT));
