@@ -2,76 +2,75 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>GROK BOT // 24/7 DESK</title>
-<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
-<div class="hud">
-  <header class="top">
-    <div class="brand">GROK BOT // 24/7 DESK</div>
-    <div class="tickers">
-      <span>EQ <strong id="eq">2.0000</strong></span>
-      <span>PNL <strong id="pnl" class="pos">+0.0000</strong></span>
-      <span>WR <strong id="wr">0%</strong></span>
-      <span>TRADES <strong id="trades">0</strong></span>
-      <span class="live"><span class="dot"></span> LIVE</span>
+<header>
+  <div class="brand">GROK BOT // 24/7 DESK</div>
+  <div class="metrics">
+    <span>EQ: <span id="equity">2.0000</span></span>
+    <span>PNL: <span id="pnl">+0.0000</span></span>
+    <span>WR: <span id="winrate">0%</span></span>
+    <span>TRADES: <span id="trades">0</span></span>
+    <span class="live">● LIVE</span>
+  </div>
+</header>
+
+<main class="grid-container">
+  <section class="panel left-panel">
+    <div class="box">
+      <h2>EDGE RANKER</h2>
+      <table>
+        <tr><th>TOKEN</th><th>DIR</th><th>EDGE</th></tr>
+        <tr><td>WIF</td><td class="green">LONG</td><td>4.2%</td></tr>
+        <tr><td>BONK</td><td class="red">SHORT</td><td>3.8%</td></tr>
+        <tr><td>PEPE</td><td class="green">LONG</td><td>2.1%</td></tr>
+      </table>
     </div>
-  </header>
+    <div class="box flex-grow">
+      <h2>EXECUTION TRACE</h2>
+      <div id="logs" class="scroll-y"></div>
+    </div>
+  </section>
 
-  <main class="grid">
-    <aside class="col left">
-      <div class="panel">
-        <h3>EDGE RANKER</h3>
-        <table class="dense">
-          <thead><tr><th>TOKEN</th><th>DIR</th><th>EDGE</th></tr></thead>
-          <tbody id="ranker"></tbody>
-        </table>
-      </div>
-      <div class="panel">
-        <h3>EXECUTION TRACE</h3>
-        <div id="trace" class="trace"></div>
-      </div>
-    </aside>
-
-    <section class="col center">
-      <div class="panel ring-panel">
-        <h3>AGENT ENSEMBLE RING</h3>
-        <div class="ring-wrap">
-          <div class="ring r1"></div>
-          <div class="ring r2"></div>
-          <div class="ring r3"></div>
-          <div class="core" id="core-content">GROK</div>
+  <section class="panel center-panel">
+    <h2>AGENT ENSEMBLE RING</h2>
+    <div class="ring-container">
+      <div class="ring-outer">
+        <div class="ring-inner">
+          <div id="ring-text">SCANNING...</div>
         </div>
-        <div class="agents-row" id="agents-row"></div>
       </div>
-    </section>
+    </div>
+    <div class="agents-row">
+      <span class="agent active">SCOUT</span>
+      <span class="agent">GUARD</span>
+      <span class="agent">STRATEGIST</span>
+      <span class="agent">RISK</span>
+      <span class="agent">TRADER</span>
+    </div>
+  </section>
 
-    <aside class="col right">
-      <div class="panel">
-        <h3>LIVE POSITIONS</h3>
-        <div id="positions" class="positions">NO ACTIVE TRADES</div>
-      </div>
-      <div class="panel">
-        <h3>STATE ESTIMATOR</h3>
-        <div class="chart-wrap"><canvas id="volChart"></canvas></div>
-      </div>
-    </aside>
+  <section class="panel right-panel">
+    <div class="box">
+      <h2>LIVE POSITIONS</h2>
+      <div id="positions">NO ACTIVE TRADES</div>
+    </div>
+    <div class="box flex-grow">
+      <h2>STATE ESTIMATOR</h2>
+      <canvas id="stateChart"></canvas>
+    </div>
+  </section>
 
-    <section class="bottom">
-      <div class="panel">
-        <h3>TRADE PREP</h3>
-        <div class="chart-wrap"><canvas id="candleChart"></canvas></div>
-      </div>
-      <div class="panel">
-        <h3>FLOW PHASE</h3>
-        <div class="chart-wrap"><canvas id="flowChart"></canvas></div>
-      </div>
-    </section>
-  </main>
-</div>
+  <section class="panel bottom-panel">
+    <div class="box">
+      <h2>TRADE PREP</h2>
+      <canvas id="tradeChart"></canvas>
+    </div>
+  </section>
+</main>
 <script src="app.js"></script>
 </body>
 </html>
