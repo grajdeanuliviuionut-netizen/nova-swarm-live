@@ -5,6 +5,8 @@ const path = require('path');
 const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 
+const BASE = new Set(['SOL', 'WSOL', 'USDC', 'USDT', 'SOLANA']);
+
 let state = {
   equity: 2.0,
   dailyPnl: 0,
@@ -30,7 +32,11 @@ function log(agent, message) {
 async function getTrendingTokens() {
   try {
     const res = await axios.get('https://api.dexscreener.com/latest/dex/search?q=SOL', { timeout: 7000 });
-    const pools = (res.data.pairs || []).filter(p => p.chainId === 'solana');
+    const pools = (res.data.pairs || []).filter(p => {
+      if (p.chainId !== 'solana') return false;
+      const sym = (p.baseToken.symbol || '').toUpperCase();
+      return !BASE.has(sym);
+    });
     state.edgeRanker = pools.slice(0, 3).map(p => {
       const change = parseFloat(p.priceChange?.h1 || 0);
       return {
@@ -46,13 +52,25 @@ async function getTrendingTokens() {
   }
 }
 
+function simulateStep(trade) {
+  const r = Math.random();
+  let delta;
+  if (r < 0.60) {
+    delta = (Math.random() * 10) - 5;
+  } else if (r < 0.80) {
+    delta = -5 - Math.random() * 8;
+  } else {
+    delta = 20 + Math.random() * 30;
+  }
+  trade.currentPnl = trade.currentPnl + (delta / 4);
+  if (trade.currentPnl > trade.peakPnl) trade.peakPnl = trade.currentPnl;
+}
+
 async function botLoop() {
   if (state.openTrade) {
-    log('RISK', `Monitoring ${state.openTrade.token} @ ${state.openTrade.currentPnl.toFixed(1)}%`);
     const trade = state.openTrade;
-    let change = (Math.random() * 20) - 10;
-    trade.currentPnl = trade.currentPnl + (change / 3);
-    if (trade.currentPnl > trade.peakPnl) trade.peakPnl = trade.currentPnl;
+    log('RISK', `Monitoring ${trade.token} @ ${trade.currentPnl.toFixed(1)}%`);
+    simulateStep(trade);
 
     state.tradePriceHistory.push(trade.currentPnl);
     if (state.tradePriceHistory.length > 40) state.tradePriceHistory.shift();
