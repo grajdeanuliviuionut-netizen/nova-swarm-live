@@ -6,12 +6,7 @@ const app = express();
 app.use(express.static(path.join(__dirname, 'public')));
 
 const SOL_MINT = 'So11111111111111111111111111111111111111112';
-const BASE_SYMBOLS = new Set(['SOL', 'WSOL', 'USDC', 'USDT', 'SOLANA']);
-const FALLBACK = [
-  { symbol: 'WIF', mint: 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm' },
-  { symbol: 'BONK', mint: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263' },
-  { symbol: 'POPCAT', mint: '7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr' }
-];
+const BASE = new Set(['SOL', 'WSOL', 'USDC', 'USDT', 'SOLANA']);
 
 let state = {
   equity: 2.0,
@@ -35,40 +30,43 @@ function log(agent, message) {
   state.currentAgent = agent;
 }
 
-async function getTrendingTokens() {
+async function fetchTopTokens() {
   try {
     const res = await axios.get('https://api.dexscreener.com/latest/dex/search?q=SOL', { timeout: 8000 });
     const pools = (res.data.pairs || []).filter(p => {
       if (p.chainId !== 'solana') return false;
       const sym = (p.baseToken?.symbol || '').toUpperCase();
-      return !BASE_SYMBOLS.has(sym);
+      return !BASE.has(sym) && p.baseToken?.address;
     });
 
-    if (pools.length === 0) return FALLBACK;
-
-    state.edgeRanker = pools.slice(0, 3).map(p => {
+    const tokens = pools.slice(0, 15).map(p => {
       const change = parseFloat(p.priceChange?.h1 || 0);
       return {
-        token: p.baseToken.symbol,
-        dir: change >= 0 ? 'LONG' : 'SHORT',
+        symbol: p.baseToken.symbol,
+        address: p.baseToken.address,
         edge: (Math.abs(change) + (parseFloat(p.volume?.h24 || 0) / 100000)).toFixed(1) + '%'
       };
     });
 
-    return pools.slice(0, 15).map(p => ({
-      symbol: p.baseToken.symbol,
-      mint: p.baseToken.address
-    }));
+    if (tokens.length > 0) {
+      state.edgeRanker = tokens.slice(0, 3).map(t => ({
+        token: t.symbol,
+        dir: 'LONG',
+        edge: t.edge
+      }));
+    }
+
+    return tokens;
   } catch (e) {
-    return FALLBACK;
+    console.error('DexScreener error:', e.message);
+    return [];
   }
 }
 
 async function getLivePrice(mint) {
   try {
     const res = await axios.get(`https://lite-api.jup.ag/price/v3?ids=${mint}`, { timeout: 6000 });
-    const data = res.data[mint];
-    return data ? data.usdPrice : null;
+    return res.data[mint]?.usdPrice || null;
   } catch (e) {
     return null;
   }
@@ -102,7 +100,7 @@ async function botLoop() {
     let closeReason = null;
     if (trade.peakPnl > 15 && trade.currentPnl <= (trade.peakPnl - 10)) closeReason = 'TRAILING STOP';
     else if (trade.currentPnl <= -10) closeReason = 'STOP LOSS';
-    else if (trade.ticksOpen > 60) closeReason = 'TIME STOP';
+    else if (trade.ticksOpen > 20) closeReason = 'TIME STOP';
 
     trade.ticksOpen++;
 
@@ -125,30 +123,30 @@ async function botLoop() {
       state.currentAgent = 'SCOUT';
     }
   } else {
-    log('SCOUT', 'Scanning DexScreener for memecoins...');
+    log('SCOUT', 'Scanning DexScreener for trending memecoins...');
+    const tokens = await fetchTopTokens();
 
-    if (Math.random() > 0.4) {
-      const tokens = await getTrendingTokens();
+    if (tokens.length === 0) {
+      log('SCOUT', 'No valid memecoins found. Retrying...');
+      return;
+    }
+
+    if (Math.random() > 0.35) {
       const pick = tokens[Math.floor(Math.random() * tokens.length)];
-
-      if (!pick || !pick.mint) {
-        log('SCOUT', 'No valid memecoin found.');
-        return;
-      }
-
       log('STRATEGIST', `Setup found for ${pick.symbol}. Fetching Jupiter quote...`);
-      const quote = await getQuote(pick.mint);
-      const entryPrice = await getLivePrice(pick.mint);
+
+      const quote = await getQuote(pick.address);
+      const entryPrice = await getLivePrice(pick.address);
 
       if (!quote || !entryPrice) {
-        log('RISK', `Quote failed for ${pick.symbol}. Skipping.`);
+        log('RISK', `Quote/price failed for ${pick.symbol}. Skipping.`);
         return;
       }
 
       log('RISK', 'Risk checks passed. 0.02 SOL approved.');
       state.openTrade = {
         token: pick.symbol,
-        mint: pick.mint,
+        mint: pick.address,
         entry: entryPrice,
         entryPrice: entryPrice,
         size: 0.02,
