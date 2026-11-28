@@ -20,7 +20,7 @@
 
 <main class="grid-container">
   <section class="panel left-panel">
-    <div class="box">
+    <div class="box" style="flex: 0.4;">
       <h2>EDGE RANKER</h2>
       <table>
         <tr><th>TOKEN</th><th>DIR</th><th>EDGE</th></tr>
@@ -28,6 +28,10 @@
         <tr><td>BONK</td><td class="red">SHORT</td><td>3.8%</td></tr>
         <tr><td>PEPE</td><td class="green">LONG</td><td>2.1%</td></tr>
       </table>
+    </div>
+    <div class="box flex-grow">
+      <h2>RECENT TRADES (CLOSED)</h2>
+      <div id="recent-trades" class="scroll-y" style="color:#888;font-size:10px;"></div>
     </div>
     <div class="box flex-grow">
       <h2>EXECUTION TRACE</h2>
@@ -56,7 +60,7 @@
   <section class="panel right-panel">
     <div class="box">
       <h2>LIVE POSITIONS</h2>
-      <div id="positions">NO ACTIVE TRADES</div>
+      <div id="positions" style="font-size:11px;line-height:1.6;color:#ccc;">NO ACTIVE TRADES</div>
     </div>
     <div class="box flex-grow">
       <h2>STATE ESTIMATOR</h2>
@@ -66,7 +70,7 @@
 
   <section class="panel bottom-panel">
     <div class="box">
-      <h2>TRADE PREP</h2>
+      <h2>TRADE PREP (PRICE ACTION)</h2>
       <canvas id="tradeChart"></canvas>
     </div>
   </section>
