@@ -30,7 +30,7 @@
       </table>
     </div>
     <div class="box flex-grow">
-      <h2>RECENT TRADES</h2>
+      <h2>RECENT TRADES (CLOSED)</h2>
       <div id="recent-trades" class="scroll-y"></div>
     </div>
     <div class="box flex-grow">
@@ -56,15 +56,15 @@
       <span class="agent">TRADER</span>
     </div>
 
-    <div class="active-trade-hud" id="active-trade-hud">
-      <div class="hud-token" id="hud-token">NO TRADE</div>
-      <div class="hud-pnl" id="hud-pnl">--</div>
-      <div class="hud-stats">
-        <div><span>ENTRY</span><strong id="hud-entry">--</strong></div>
-        <div><span>PEAK</span><strong id="hud-peak">--</strong></div>
-        <div><span>SIZE</span><strong id="hud-size">--</strong></div>
-        <div><span>RISK</span><strong id="hud-risk" class="red">--</strong></div>
-        <div><span>TARGET</span><strong id="hud-target" class="green">--</strong></div>
+    <div id="active-trade-hud" class="active-trade-hud">
+      <div class="token-name" id="hud-token">NO TRADE</div>
+      <div class="pnl-large" id="hud-pnl">--</div>
+      <div class="trade-stats">
+        <div>ENTRY<br><span id="hud-entry">--</span></div>
+        <div>PEAK<br><span id="hud-peak" class="green">--</span></div>
+        <div>SIZE<br><span id="hud-size">--</span></div>
+        <div>RISK<br><span class="red" id="hud-risk">--</span></div>
+        <div>TARGET<br><span class="green" id="hud-target">--</span></div>
       </div>
     </div>
   </section>
@@ -75,8 +75,8 @@
       <div id="positions">NO ACTIVE TRADES</div>
     </div>
     <div class="box flex-grow">
-      <h2>STATE ESTIMATOR</h2>
-      <canvas id="stateChart"></canvas>
+      <h2>PORTFOLIO BREAKDOWN</h2>
+      <div id="portfolio" class="portfolio"></div>
     </div>
   </section>
 
