@@ -20,7 +20,7 @@
 
 <main class="grid-container">
   <section class="panel left-panel">
-    <div class="box" style="flex: 0.4;">
+    <div class="box" style="flex:0.35;">
       <h2>EDGE RANKER</h2>
       <table>
         <tr><th>TOKEN</th><th>DIR</th><th>EDGE</th></tr>
@@ -30,8 +30,8 @@
       </table>
     </div>
     <div class="box flex-grow">
-      <h2>RECENT TRADES (CLOSED)</h2>
-      <div id="recent-trades" class="scroll-y" style="color:#888;font-size:10px;"></div>
+      <h2>RECENT TRADES</h2>
+      <div id="recent-trades" class="scroll-y"></div>
     </div>
     <div class="box flex-grow">
       <h2>EXECUTION TRACE</h2>
@@ -44,7 +44,7 @@
     <div class="ring-container">
       <div class="ring-outer">
         <div class="ring-inner">
-          <div id="ring-text">SCANNING...</div>
+          <div id="ring-text">SCANNING</div>
         </div>
       </div>
     </div>
@@ -55,12 +55,24 @@
       <span class="agent">RISK</span>
       <span class="agent">TRADER</span>
     </div>
+
+    <div class="active-trade-hud" id="active-trade-hud">
+      <div class="hud-token" id="hud-token">NO TRADE</div>
+      <div class="hud-pnl" id="hud-pnl">--</div>
+      <div class="hud-stats">
+        <div><span>ENTRY</span><strong id="hud-entry">--</strong></div>
+        <div><span>PEAK</span><strong id="hud-peak">--</strong></div>
+        <div><span>SIZE</span><strong id="hud-size">--</strong></div>
+        <div><span>RISK</span><strong id="hud-risk" class="red">--</strong></div>
+        <div><span>TARGET</span><strong id="hud-target" class="green">--</strong></div>
+      </div>
+    </div>
   </section>
 
   <section class="panel right-panel">
     <div class="box">
       <h2>LIVE POSITIONS</h2>
-      <div id="positions" style="font-size:11px;line-height:1.6;color:#ccc;">NO ACTIVE TRADES</div>
+      <div id="positions">NO ACTIVE TRADES</div>
     </div>
     <div class="box flex-grow">
       <h2>STATE ESTIMATOR</h2>
@@ -70,7 +82,7 @@
 
   <section class="panel bottom-panel">
     <div class="box">
-      <h2>TRADE PREP (PRICE ACTION)</h2>
+      <h2>TRADE PREP (PNL CURVE)</h2>
       <canvas id="tradeChart"></canvas>
     </div>
   </section>
