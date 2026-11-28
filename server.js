@@ -60,8 +60,8 @@ async function getTrendingTokens() {
 
 async function getJupQuote(inputMint, outputMint, amount) {
     try {
-        const url = `https://lite-api.jup.ag/quote?inputMint=${inputMint}&outputMint=${outputMint}&amount=${amount}&slippageBps=100`;
-        const res = await axios.get(url);
+        const url = `https://api.jup.ag/swap/v2/order?inputMint=${inputMint}&outputMint=${outputMint}&amount=${amount}`;
+        const res = await axios.get(url, { timeout: 8000 });
         return res.data;
     } catch (error) {
         log('RISK', `Jupiter Error: ${error.message}`);
